@@ -76,7 +76,7 @@ function pick(key) {
       <div class="picker-foot">
         <button class="btn btn-ghost config-btn" @click="emit('config')">
           <Icon name="settings" :size="14" />
-          配置自定义模型
+          配置模型
         </button>
         <button class="btn btn-ghost" @click="emit('close')">取消</button>
       </div>
@@ -143,11 +143,28 @@ function pick(key) {
 }
 .model-list {
   flex: 1;
+  max-height: 300px;
   overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
   min-height: 120px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 6px;
+}
+.model-list::-webkit-scrollbar {
+  width: 8px;
+}
+.model-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+.model-list::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
+.model-list::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
 }
 .group-title {
   font-size: var(--font-size-xs);
