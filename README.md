@@ -4,17 +4,78 @@
 
 ## 服务与端口
 
-| 服务 | 目录 | 端口 | 说明 |
-| --- | --- | --- | --- |
-| unified_agent | `unified_agent/` | 8000 | 统一入口：路由分诊、RAG / 问数车道编排 |
-| doc_parser | `doc_parser/` | 8002 | 文档解析 |
-| kb_service | `kb_service/` | 8003 | 知识库：灌库、分层切块、混合检索 |
-| auth_service | `auth_service/` | 8004 | 登录、租户、用户与权限、数据源 |
-| query_gateway | `query_gateway/` | 8130 | SQL 网关：只读查询 / 写操作预览与执行 |
-| cherry-ui | `cherry-ui/` | 5173（开发） | 前端 |
-| nginx | `deploy/nginx/` | 8080（生产） | 静态站点 + `/api` 反向代理 |
+| 服务 | 目录 | 容器端口 | 宿主机端口 | 说明 |
+| --- | --- | --- | --- | --- |
+| frontend | `cherry-ui/` | 80 | 28080 | nginx 静态站点 + `/api` 反向代理 |
+| unified_agent | `unified_agent/` | 8000 | 28000 | 统一入口：路由分诊、RAG / 问数车道编排 |
+| doc_parser | `doc_parser/` | 8002 | 28002 | 文档解析 |
+| kb_service | `kb_service/` | 8003 | 28003 | 知识库：灌库、分层切块、混合检索 |
+| auth_service | `auth_service/` | 8004 | 28004 | 登录、租户、用户与权限、数据源 |
+| query_gateway | `query_gateway/` | 8130 | 28130 | SQL 网关：只读查询 / 写操作预览与执行 |
+| mysql | — | 3306 | 23306 | 平台库（元数据、租户、权限、数据源） |
+| pg | — | 5432 | 25432 | pgvector 向量库 + LangGraph checkpoint |
+| clickhouse | — | 8123 / 9000 | 28123 / 29000 | trace 库与业务分析表 |
 
-## 环境要求
+端口统一用 28xxx 段，可与 SmartSchedulingAgent（8000-8004 / 8080）及本地 AllFusion（18xxx）同时运行。
+
+## Docker 部署（推荐，全自包含）
+
+整套栈自包含 MySQL 8.0、PostgreSQL 16 + pgvector、ClickHouse 24.8，首次启动自动执行
+`docs/mysql/*.sql` 与 `docs/clickhouse/001_init.sql` 完成建库建表，无需外部数据库。
+
+### 前置条件
+
+- Docker Desktop（WSL2 后端）
+- 模型目录（见下节）
+- GPU 可选：compose 已声明 NVIDIA 设备预留；没有 NVIDIA GPU 时请删除
+  `docker-compose.yml` 中的 `deploy.resources.reservations.devices` 段
+
+### 模型资产
+
+compose 通过 `AF_MODELS_DIR` 挂载两个只读模型目录：
+
+| 子目录 | 用途 |
+| --- | --- |
+| `BAAI--bge-small-zh-v1.5` | 向量化（`AF_VECTOR_DIM=512`） |
+| `bge-reranker-v2-m3` | 混合检索重排 |
+
+```powershell
+$env:AF_MODELS_DIR = "D:\models"   # 指向包含上面两个子目录的父目录
+```
+
+建议放在本机物理磁盘；放在 WSL2 跨盘挂载（9p）路径上会导致模型加载长时间阻塞。
+
+### 启动与验证
+
+```powershell
+docker compose build
+docker compose up -d
+docker compose ps
+```
+
+访问 `http://127.0.0.1:28080/`。健康检查：
+
+| 端点 | 期望 |
+| --- | --- |
+| `http://127.0.0.1:28080/` | 200，前端页面 |
+| `http://127.0.0.1:28080/api/ua/health` | 200，`ready:true` |
+| `http://127.0.0.1:28000/health`、`/ready` | 200，`checkpointer:postgres` |
+| `http://127.0.0.1:28004/health` | 200，`mysql:true` |
+| `http://127.0.0.1:28130/health` | 200，`ok:true`（ClickHouse 可达） |
+| `http://127.0.0.1:28003/health` | 200 |
+| `http://127.0.0.1:28002/health` | 200，`model_loaded:true` |
+
+数据持久化在 `afp_mysql`、`afp_pgdata`、`afp_clickhouse` 等命名卷中：
+
+```powershell
+docker compose stop          # 停止
+docker compose down          # 删除容器（保留数据卷）
+docker compose down -v       # 连数据卷一起删除，下次启动重新初始化
+```
+
+## 本地开发（不用 Docker）
+
+### 环境要求
 
 - Windows（启动脚本为 PowerShell）
 - Python 3.10+
@@ -25,7 +86,7 @@
 - Kafka + Kafka Connect（可选，CDC 镜像）
 - nginx（可选，生产静态托管）
 
-## 配置
+### 配置
 
 复制模板并填写：
 
@@ -44,9 +105,10 @@ Copy-Item .env.example .env
   `DataAnalyzeAgent/DataAnalyzeAgent/.env` 必须一致
 
 生产环境建议：`AF_REGISTER_ENABLED=0`、`AF_COOKIE_SECURE=1`、
-`AF_ALLOWED_ORIGINS` 填实际域名、`AF_ORIGIN_STRICT=1`。
+`AF_ALLOWED_ORIGINS` 填实际域名、`AF_ORIGIN_STRICT=1`。Docker 模式内置了开发用默认
+密钥与数据库口令，生产部署必须通过环境变量覆盖。
 
-## 启动
+### 启动
 
 先确保 PostgreSQL（含 pgvector）、MySQL 已运行；用到问数/追踪时再起 ClickHouse、Kafka。
 根目录 `.env` 配好后，每个服务单独开一个终端，按顺序启动：
@@ -84,11 +146,12 @@ npm run build                        # 产物在 cherry-ui/dist
 
 ## 访问
 
-生产环境走 nginx：`http://127.0.0.1:8080/`；前端开发模式：`http://127.0.0.1:5173/`。
+Docker 模式：`http://127.0.0.1:28080/`；手动部署走 nginx：`http://127.0.0.1:8080/`；
+前端开发模式：`http://127.0.0.1:5173/`。
 
 ## 数据库初始化
 
-按顺序执行：
+Docker 模式自动执行，无需手工操作。手动部署按顺序执行：
 
 1. `docs/mysql/*.sql`（平台库、账号、数据源、CDC、权限）
 2. `docs/clickhouse/001_init.sql`（trace 库与业务分析表）
