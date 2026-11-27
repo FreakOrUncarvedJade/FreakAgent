@@ -1,0 +1,247 @@
+# AllFusion public stack: fully self-contained (MySQL + PostgreSQL/pgvector + ClickHouse
+# in containers, schema initialized from docs/*). Host ports are staggered (28xxx) so this
+# stack can run alongside the SSA stack and the local AllFusion stack.
+name: allfusion-public
+
+x-app-env: &app-env
+  AF_ENV: dev
+  AF_MYSQL_DSN: mysql+pymysql://allfusion_app:${AF_MYSQL_APP_PASSWORD:-afpass123}@mysql:3306/allfusion?charset=utf8mb4
+  AF_VECTOR_DSN: postgresql://postgres:postgres@pg:5432/allfusion_vectors
+  AF_PG_DSN: postgresql://postgres:postgres@pg:5432/allfusion_vectors
+  AF_VECTOR_BACKEND: pg
+  AF_VECTOR_DIM: "512"
+  AF_CH_URL: http://clickhouse:8123
+  AF_CH_DB: allfusion_trace
+  AF_TRACE_ENABLED: "1"
+  AF_TRACE_SAMPLE: "1.0"
+  AF_AUTH_HOST: 0.0.0.0
+  KB_HTTP_HOST: 0.0.0.0
+  UA_HOST: 0.0.0.0
+  AF_ALLOWED_ORIGINS: http://localhost:28080,http://127.0.0.1:28080
+  AF_REGISTER_ENABLED: "1"
+  AF_COOKIE_SECURE: "0"
+  AF_SECRET_KEY: ${AF_SECRET_KEY:-01Wjxh6aXvJvv4W0pLv4SHUSO8vnF4VD0rVzN0uLc4M=}
+  AF_GATEWAY_SECRET: ${AF_GATEWAY_SECRET:-af-dev-gateway-secret}
+  QG_CH_HTTP: http://clickhouse:8123/
+  QG_CH_DATABASE: allfusion_trace
+  QG_HOST: 0.0.0.0
+  QG_PORT: "8130"
+  RERANKER_MODEL_PATH: /bge-reranker-v2-m3
+  HF_ENDPOINT: https://hf-mirror.com
+  PYTHONPATH: /app
+  PYTHONUNBUFFERED: "1"
+
+x-app-base: &app-base
+  build:
+    context: .
+    dockerfile: Dockerfile
+  image: allfusion-public-app:local
+  restart: unless-stopped
+  environment: *app-env
+  volumes:
+    - ./logs:/app/logs
+    - ./outputs:/app/outputs
+    - type: bind
+      source: ${AF_MODELS_DIR:-./models}/BAAI--bge-small-zh-v1.5
+      target: /BAAI--bge-small-zh-v1.5
+      read_only: true
+    - type: bind
+      source: ${AF_MODELS_DIR:-./models}/bge-reranker-v2-m3
+      target: /bge-reranker-v2-m3
+      read_only: true
+  deploy:
+    resources:
+      reservations:
+        devices:
+          - driver: nvidia
+            count: 1
+            capabilities: [gpu]
+  logging:
+    driver: json-file
+    options:
+      max-size: "20m"
+      max-file: "3"
+  depends_on:
+    mysql:
+      condition: service_healthy
+    pg:
+      condition: service_healthy
+    clickhouse:
+      condition: service_healthy
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: afp-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass}
+      MYSQL_DATABASE: allfusion
+      AF_MYSQL_APP_PASSWORD: ${AF_MYSQL_APP_PASSWORD:-afpass123}
+    command:
+      - "--character-set-server=utf8mb4"
+      - "--collation-server=utf8mb4_unicode_ci"
+    ports:
+      - "23306:3306"
+    volumes:
+      - afp_mysql:/var/lib/mysql
+      - ./docs/mysql:/sql:ro
+      - ./deploy/docker/mysql-init.sh:/docker-entrypoint-initdb.d/01-allfusion-schema.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  pg:
+    image: pgvector/pgvector:pg16
+    container_name: afp-pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: allfusion_vectors
+    ports:
+      - "25432:5432"
+    volumes:
+      - afp_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d allfusion_vectors"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.8
+    container_name: afp-clickhouse
+    restart: unless-stopped
+    environment:
+      CLICKHOUSE_SKIP_USER_SETUP: "1"
+    ports:
+      - "28123:8123"
+      - "29000:9000"
+    volumes:
+      - afp_clickhouse:/var/lib/clickhouse
+      - ./docs/clickhouse/001_init.sql:/docker-entrypoint-initdb.d/001_init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "clickhouse-client --query 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  auth:
+    <<: *app-base
+    container_name: afp-auth
+    command: ["python", "-m", "uvicorn", "auth_service.app.main:app", "--host", "0.0.0.0", "--port", "8004"]
+    ports:
+      - "28004:8004"
+
+  kb:
+    <<: *app-base
+    container_name: afp-kb
+    command: ["python", "-m", "uvicorn", "kb_service.api.main:app", "--host", "0.0.0.0", "--port", "8003"]
+    ports:
+      - "28003:8003"
+
+  docparser:
+    <<: *app-base
+    container_name: afp-docparser
+    working_dir: /app/doc_parser
+    command: ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8002"]
+    ports:
+      - "28002:8002"
+
+  gateway:
+    <<: *app-base
+    container_name: afp-gateway
+    working_dir: /app/query_gateway
+    command: ["python", "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8130"]
+    ports:
+      - "28130:8130"
+    volumes:
+      - ./logs:/app/logs
+      - ./outputs:/app/outputs
+      - afp_gwlogs:/app/query_gateway/logs
+      - afp_gwdata:/app/query_gateway/data
+      - type: bind
+        source: ${AF_MODELS_DIR:-./models}/BAAI--bge-small-zh-v1.5
+        target: /BAAI--bge-small-zh-v1.5
+        read_only: true
+      - type: bind
+        source: ${AF_MODELS_DIR:-./models}/bge-reranker-v2-m3
+        target: /bge-reranker-v2-m3
+        read_only: true
+
+  ua:
+    <<: *app-base
+    container_name: afp-ua
+    command: ["python", "-m", "uvicorn", "unified_agent.api.agent:app", "--host", "0.0.0.0", "--port", "8000"]
+    ports:
+      - "28000:8000"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      pg:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+      auth:
+        condition: service_started
+      kb:
+        condition: service_started
+      gateway:
+        condition: service_started
+
+  frontend:
+    build:
+      context: .
+      dockerfile: deploy/docker/frontend.Dockerfile
+    image: allfusion-public-frontend:local
+    container_name: afp-frontend
+    restart: unless-stopped
+    ports:
+      - "28080:80"
+    depends_on:
+      - ua
+      - auth
+      - kb
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  afp_mysql:
+    name: afp_mysql
+  afp_pgdata:
+    name: afp_pgdata
+  afp_clickhouse:
+    name: afp_clickhouse
+  afp_gwlogs:
+    name: afp_gwlogs
+  afp_gwdata:
+    name: afp_gwdata

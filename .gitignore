@@ -35,6 +35,7 @@ query_gateway/logs/
 
 # 评测产物 / 数据导出（体积大且含业务数据，不入库）
 outputs/
+models/
 *.parquet
 *.dump
 *.sql.gz
