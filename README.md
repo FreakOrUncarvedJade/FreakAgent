@@ -1,5 +1,7 @@
 # AllFusion
 
+[中文](README.md) | [English](README.en.md)
+
 统一 Agent 平台：问数（Text-to-SQL / 写操作审批）、知识库 RAG 问答、租户与权限管理。
 
 ## 服务与端口
