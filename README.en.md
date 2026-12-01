@@ -151,6 +151,44 @@ After building, have nginx load `deploy/nginx/allfusion.conf`: it listens on 808
 Docker mode: `http://127.0.0.1:28080/`; manual deployment via nginx: `http://127.0.0.1:8080/`;
 frontend dev mode: `http://127.0.0.1:5173/`.
 
+## Remote access (sharing with others)
+
+Only forward the frontend port (28080). **Never** expose MySQL / PostgreSQL / ClickHouse / query_gateway
+ports to the public internet.
+
+### Same LAN
+
+Allow the firewall rule, then others can open `http://<your-LAN-IP>:28080`:
+
+```powershell
+netsh advfirewall firewall add rule name="AllFusion 28080" dir=in action=allow protocol=TCP localport=28080
+```
+
+### From anywhere: Tailscale
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\public_access.ps1 -Mode tailscale
+```
+
+It prints `https://<machine>.<tailnet>.ts.net/`, reachable only by devices in the same tailnet.
+Requires a signed-in Tailscale client and HTTPS (MagicDNS) enabled on the tailnet. Stop with:
+`tailscale serve reset`.
+
+### Temporary public link: Cloudflare Quick Tunnel
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\public_access.ps1 -Mode cloudflare
+```
+
+The script downloads `cloudflared` automatically (using `HTTPS_PROXY`) and prints a temporary
+`https://xxx.trycloudflare.com` link; press `Ctrl+C` to stop and the link expires immediately.
+Use `-Mode both` to start both at once.
+
+Behind a tunnel nginx keeps the original `Host`, so the frontend and API stay same-origin and
+`AF_ALLOWED_ORIGINS` needs no change. Before a public demo, set `AF_REGISTER_ENABLED=0`
+(create accounts first), rotate `AF_SECRET_KEY` and database passwords, and set
+`AF_COOKIE_SECURE=1` when using HTTPS.
+
 ## Database initialization
 
 Docker mode runs this automatically — no manual steps needed. For manual deployment, run in order:

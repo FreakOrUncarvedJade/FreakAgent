@@ -151,6 +151,42 @@ npm run build                        # 产物在 cherry-ui/dist
 Docker 模式：`http://127.0.0.1:28080/`；手动部署走 nginx：`http://127.0.0.1:8080/`；
 前端开发模式：`http://127.0.0.1:5173/`。
 
+## 远程访问（他人访问）
+
+只转发前端端口（28080），**不要**把 MySQL / PostgreSQL / ClickHouse / query_gateway
+端口暴露到公网。
+
+### 同一局域网
+
+放行防火墙后，他人访问 `http://<你的局域网IP>:28080`：
+
+```powershell
+netsh advfirewall firewall add rule name="AllFusion 28080" dir=in action=allow protocol=TCP localport=28080
+```
+
+### 任意地点：Tailscale
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\public_access.ps1 -Mode tailscale
+```
+
+输出 `https://<机器名>.<tailnet>.ts.net/`，仅同一 tailnet 内的设备可访问。需已登录
+Tailscale，且 tailnet 启用了 HTTPS（MagicDNS）。停止：`tailscale serve reset`。
+
+### 临时公网链接：Cloudflare Quick Tunnel
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\public_access.ps1 -Mode cloudflare
+```
+
+脚本会自动下载 `cloudflared`（走 `HTTPS_PROXY`）并打印形如
+`https://xxx.trycloudflare.com` 的临时链接；按 `Ctrl+C` 结束，链接立即失效。
+两种方式一起开：`-Mode both`。
+
+隧道访问时 nginx 保留原始 `Host`，前后端同源，无需修改 `AF_ALLOWED_ORIGINS`。
+公网演示前建议：`AF_REGISTER_ENABLED=0`（先建好账号）、更换 `AF_SECRET_KEY`
+与数据库口令、HTTPS 下设置 `AF_COOKIE_SECURE=1`。
+
 ## 数据库初始化
 
 Docker 模式自动执行，无需手工操作。手动部署按顺序执行：
