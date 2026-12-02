@@ -217,6 +217,16 @@ services:
     ports:
       - "28003:8003"
     volumes:
+      - ./logs:/app/logs
+      - ./outputs:/app/outputs
+      - type: bind
+        source: ${AF_MODELS_DIR:-./models}/BAAI--bge-small-zh-v1.5
+        target: /BAAI--bge-small-zh-v1.5
+        read_only: true
+      - type: bind
+        source: ${AF_MODELS_DIR:-./models}/bge-reranker-v2-m3
+        target: /bge-reranker-v2-m3
+        read_only: true
       - afp_kbmeta:/app/kb_service/data
 
   docparser:
