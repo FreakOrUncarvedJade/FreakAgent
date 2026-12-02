@@ -34,6 +34,12 @@
   字面量里，如 `'是' / '否' / 'Shipped'`）：中文别名在网关→ClickHouse 链路会被编码
   破坏成非法字节，直接语法报错
 - 聚合题不要混入原始行字段；输出列名用题干术语或表卡真实列名，禁止自造别名
+- 聚合别名**严禁与源列同名**：禁止 `sum(sales_amount) AS sales_amount`、`sum(profit_amount) AS profit_amount`
+  ——同一 SELECT 里再次出现这个名字时，ClickHouse 会当成嵌套聚合，报
+  `Code: 184 ILLEGAL_AGGREGATION`。别名换成指标名：成交额 `AS gmv`、利润 `AS profit`、毛利率 `AS gross_margin`
+- 同一 SELECT 内计算比率/差值时**直接重复聚合函数**，不要引用聚合别名：
+  `sum(profit_amount) / nullIf(sum(sales_amount), 0) AS gross_margin`；
+  确实需要复用时，先把聚合值放进子查询/CTE 算好别名，外层再引用（别名同样不能与源列同名）
 
 【数据源写法】
 - FROM / JOIN 后面只能写真实表或 CTE；**禁止把表函数当数据源**（numbers()、
