@@ -40,6 +40,8 @@
 - 同一 SELECT 内计算比率/差值时**直接重复聚合函数**，不要引用聚合别名：
   `sum(profit_amount) / nullIf(sum(sales_amount), 0) AS gross_margin`；
   确实需要复用时，先把聚合值放进子查询/CTE 算好别名，外层再引用（别名同样不能与源列同名）
+- 术语卡 formula 中出现的函数与精度写法（如 `toFloat64`、`nullIf`、`uniqExactIf`）必须原样保留，
+  不得省略、简化或改写成等价表达式；公式里没有的额外包裹（如重复 `nullIf`）也不要自行添加
 
 【数据源写法】
 - FROM / JOIN 后面只能写真实表或 CTE；**禁止把表函数当数据源**（numbers()、

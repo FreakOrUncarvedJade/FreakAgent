@@ -216,6 +216,8 @@ services:
     command: ["python", "-m", "uvicorn", "kb_service.api.main:app", "--host", "0.0.0.0", "--port", "8003"]
     ports:
       - "28003:8003"
+    volumes:
+      - afp_kbmeta:/app/kb_service/data
 
   docparser:
     <<: *app-base
@@ -304,3 +306,5 @@ volumes:
     name: afp_gwdata
   afp_kafka:
     name: afp_kafka
+  afp_kbmeta:
+    name: afp_kbmeta
