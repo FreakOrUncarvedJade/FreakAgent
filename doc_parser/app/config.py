@@ -33,6 +33,7 @@ class Config:
 
     SUPPORTED_EXTENSIONS: frozenset[str] = frozenset(
         {".pdf", ".docx", ".pptx", ".xlsx", ".html", ".htm",
+         ".md", ".markdown", ".txt",
          ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"}
     )
 

@@ -29,6 +29,7 @@ x-app-env: &app-env
   QG_PORT: "8130"
   QUERY_GATEWAY_URL: http://gateway:8130
   GATEWAY_DATABASE: sales_dw
+  DOC_PARSER_URL: http://docparser:8002
   AF_KAFKA_CONNECT: http://kafka-connect:8083
   AF_KAFKA_BROKERS: kafka:9092
   AF_CH_USER: default

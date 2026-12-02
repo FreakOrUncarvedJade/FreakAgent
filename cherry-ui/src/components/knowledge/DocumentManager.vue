@@ -101,14 +101,14 @@ async function doDeleteDoc() {
           </div>
           <div class="drop-title">{{ knowledge.uploading ? '上传并索引中…' : '拖拽文件到此处上传' }}</div>
           <div class="drop-desc text-muted">
-            {{ knowledge.uploading ? '解析需数秒，完成后状态自动更新' : '或点击选择文件（PDF / DOCX / PPTX / XLSX / 图片）' }}
+            {{ knowledge.uploading ? '解析需数秒，完成后状态自动更新' : '或点击选择文件（PDF / DOCX / PPTX / XLSX / MD / TXT / 图片）' }}
           </div>
           <input
             ref="fileInput"
             class="hidden-file"
             type="file"
             multiple
-            accept=".pdf,.docx,.pptx,.xlsx,.html,.htm,.png,.jpg,.jpeg,.tif,.tiff,.bmp"
+            accept=".pdf,.docx,.pptx,.xlsx,.html,.htm,.md,.markdown,.txt,.png,.jpg,.jpeg,.tif,.tiff,.bmp"
             @click.stop
             @change="onFileChange"
           />

@@ -94,10 +94,18 @@ def model_loaded() -> bool:
 
 
 def _convert_sync(data: bytes, filename: str, options: ParseOptions) -> ParseOutcome:
+    lower = filename.lower()
+    # 纯文本/ Markdown 不需要 docling 解析，直接按原文作为 markdown 返回
+    if lower.endswith((".md", ".markdown", ".txt")):
+        text = data.decode("utf-8", errors="replace").strip()
+        if not text:
+            raise ParseFailedError("文件内容为空")
+        return ParseOutcome(markdown=text, page_count=None, duration_ms=0)
+
     from docling.datamodel.base_models import DocumentStream
     from docling_core.types.doc import ImageRefMode
 
-    if filename.lower().endswith(".pdf"):
+    if lower.endswith(".pdf"):
         has_text_layer = _detect_pdf_has_text_layer(data)
         effective_ocr = options.do_ocr and not has_text_layer
     else:
