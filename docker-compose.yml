@@ -26,6 +26,11 @@ x-app-env: &app-env
   QG_CH_DATABASE: allfusion_trace
   QG_HOST: 0.0.0.0
   QG_PORT: "8130"
+  AF_KAFKA_CONNECT: http://kafka-connect:8083
+  AF_KAFKA_BROKERS: kafka:9092
+  AF_CH_USER: default
+  QG_CH_USER: default
+  AF_CH_READER: default
   RERANKER_MODEL_PATH: /bge-reranker-v2-m3
   HF_ENDPOINT: https://hf-mirror.com
   PYTHONPATH: /app
@@ -146,6 +151,54 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  kafka:
+    image: confluentinc/cp-kafka:7.6.1
+    container_name: afp-kafka
+    restart: unless-stopped
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+    ports:
+      - "29092:9092"
+    volumes:
+      - afp_kafka:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:9092 || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+      start_period: 20s
+
+  kafka-connect:
+    image: debezium/connect:2.5
+    container_name: afp-kafka-connect
+    restart: unless-stopped
+    environment:
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: af-connect
+      CONFIG_STORAGE_TOPIC: af_connect_configs
+      OFFSET_STORAGE_TOPIC: af_connect_offsets
+      STATUS_STORAGE_TOPIC: af_connect_status
+      CONFIG_STORAGE_REPLICATION_FACTOR: "1"
+      OFFSET_STORAGE_REPLICATION_FACTOR: "1"
+      STATUS_STORAGE_REPLICATION_FACTOR: "1"
+    ports:
+      - "28083:8083"
+    depends_on:
+      kafka:
+        condition: service_healthy
+
   auth:
     <<: *app-base
     container_name: afp-auth
@@ -245,3 +298,5 @@ volumes:
     name: afp_gwlogs
   afp_gwdata:
     name: afp_gwdata
+  afp_kafka:
+    name: afp_kafka
