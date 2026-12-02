@@ -158,6 +158,8 @@ CREATE TABLE IF NOT EXISTS model_provider (
   created_by BIGINT NULL,
   created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  models_json TEXT NULL COMMENT '可用模型清单 JSON',
+  models_synced_at DATETIME(3) NULL COMMENT '清单同步时间',
   UNIQUE KEY uk_provider_name (tenant_id, name)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
