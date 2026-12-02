@@ -10,7 +10,7 @@ const settings = useSettingsStore()
 
 const sending = computed(() => chat.isSending(chat.currentSessionId))
 
-onMounted(() => chat.loadDatasources())
+onMounted(() => chat.loadDatasources(true))
 
 function onEnter(e) {
   if (e.shiftKey) return

@@ -1,6 +1,7 @@
 <script setup>
 import { watch } from 'vue'
 import { useSettingsStore } from '@/stores/settings'
+import DialogHost from '@/components/common/DialogHost.vue'
 
 const settings = useSettingsStore()
 
@@ -18,4 +19,5 @@ watch(
 
 <template>
   <router-view />
+  <DialogHost />
 </template>

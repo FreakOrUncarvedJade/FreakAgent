@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
+import { askConfirm } from '@/services/dialog'
 import { useAuthStore } from '@/stores/auth'
 import {
   createBusinessTerm, deleteBusinessTerm, listBusinessTerms,
@@ -162,7 +163,7 @@ async function retryEmbedding(t) {
 }
 
 async function remove(t) {
-  if (!window.confirm(`确认删除业务术语「${t.term}」？此操作不可恢复。`)) return
+  if (!(await askConfirm(`确认删除业务术语「${t.term}」？此操作不可恢复。`, { danger: true, title: '删除术语' }))) return
   busyId.value = t.id
   try {
     await deleteBusinessTerm(t.id)
@@ -176,7 +177,7 @@ async function remove(t) {
 }
 
 async function syncAll() {
-  if (!window.confirm('将清空并重新灌入本租户全部业务术语向量，确认同步？')) return
+  if (!(await askConfirm('将清空并重新灌入本租户全部业务术语向量，确认同步？', { title: '同步术语' }))) return
   syncing.value = true
   try {
     const r = await syncBusinessTerms()

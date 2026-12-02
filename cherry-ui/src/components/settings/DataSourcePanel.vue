@@ -2,6 +2,8 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useChatStore } from '@/stores/chat'
+import { askConfirm } from '@/services/dialog'
 import {
   addGrants, createDataSource, deleteDataSource, getMirror, initDataSource,
   listDataSources, listDataSourceTables, listGrants, listMembers, removeGrants,
@@ -9,6 +11,7 @@ import {
 } from '@/api/datasources'
 
 const auth = useAuthStore()
+const chatStore = useChatStore()
 const canWrite = computed(() => auth.isDbAdmin)
 
 const MIRROR_STATUS_TEXT = {
@@ -18,7 +21,14 @@ const PHASE_TEXT = {
   pending: '待快照', snapshot: '快照中', cdc: '已同步', drift: '结构漂移',
   failed: '故障'
 }
-const mirrorStatusText = (s) => MIRROR_STATUS_TEXT[s] || s || '—'
+const mirrorStatusText = (m) => {
+  if (!m) return '—'
+  const tables = m.tables || []
+  // 快照完成且每张表都已进入 cdc 阶段时，展示“已同步”，避免长期显示“同步中”。
+  if (m.status === 'running' && m.snapshot_at && tables.length
+      && tables.every((t) => t.phase === 'cdc')) return '已同步'
+  return MIRROR_STATUS_TEXT[m.status] || m.status || '—'
+}
 const phaseText = (p) => PHASE_TEXT[p] || p || '—'
 
 const items = ref([])
@@ -171,6 +181,8 @@ async function save() {
     }
     editing.value = null
     await load()
+    // 数据源变更后刷新会话页的下拉列表，避免要手动刷新浏览器才看到。
+    await chatStore.loadDatasources(true)
   } catch (e) {
     formError.value = e?.message || '保存失败'
   } finally {
@@ -348,7 +360,7 @@ onBeforeUnmount(stopMirrorPoll)
 async function mirrorAction(kind) {
   if (!mirrorFor.value) return
   const verb = { start: '启动镜像', stop: '停止镜像', resync: '重建（重快照）' }[kind]
-  if (kind !== 'start' && !window.confirm(`确认${verb}？`)) return
+  if (kind !== 'start' && !(await askConfirm(`确认${verb}？`, { title: '镜像操作' }))) return
   mirrorBusy.value = kind
   mirrorError.value = ''
   try {
@@ -446,10 +458,11 @@ async function saveGrants() {
 }
 
 async function remove(ds) {
-  if (!window.confirm(`确认删除数据源「${ds.name}」？已同步的表结构会一并删除。`)) return
+  if (!(await askConfirm(`确认删除数据源「${ds.name}」？已同步的表结构会一并删除。`, { danger: true, title: '删除数据源' }))) return
   try {
     await deleteDataSource(ds.id)
     await load()
+    await chatStore.loadDatasources(true)
   } catch (e) {
     listError.value = e?.message || '删除失败'
   }
@@ -703,7 +716,7 @@ onMounted(load)
         <template v-else-if="mirror">
           <div class="mirror-head">
             <span class="chip" :class="'st-' + (mirror.status || 'none')">
-              {{ mirrorStatusText(mirror.status) }}
+              {{ mirrorStatusText(mirror) }}
             </span>
             <span v-if="mirror.connector" class="hint text-muted">
               connector {{ mirror.connector }} · 代号 {{ mirror.generation || 1 }}

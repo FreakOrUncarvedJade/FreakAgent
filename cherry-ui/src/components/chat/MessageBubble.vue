@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
 import Icon from '@/components/common/Icon.vue'
 import InterruptCard from './InterruptCard.vue'
+import { askConfirm } from '@/services/dialog'
 import { useChatStore } from '@/stores/chat'
 
 const props = defineProps({
@@ -80,7 +81,7 @@ async function undo() {
   const w = writes.value[0] || {}
   const label = `${(w.operation || '').toUpperCase() || '写'}${w.table ? ' · ' + w.table : ''} · 影响 ${w.affected_rows ?? 0} 行`
   
-  if (!window.confirm(`确认撤回本次写入？\n${label}\n撤回会再写一次，CDC/数仓可见。`)) return
+  if (!(await askConfirm(`确认撤回本次写入？\n${label}\n撤回会再写一次，CDC/数仓可见。`, { danger: true, title: '撤回归档' }))) return
   undoBusy.value = true
   undoError.value = ''
   try {
@@ -113,7 +114,7 @@ function copyAnswer() {
 }
 
 async function removeMessage() {
-  if (!window.confirm('确认删除这条消息？删除后它不会再进入对话上下文，且不可恢复。')) return
+  if (!(await askConfirm('确认删除这条消息？删除后它不会再进入对话上下文，且不可恢复。', { danger: true, title: '删除消息' }))) return
   await chat.deleteMessage(props.message.id)
 }
 
