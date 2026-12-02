@@ -24,8 +24,11 @@ x-app-env: &app-env
   AF_GATEWAY_SECRET: ${AF_GATEWAY_SECRET:-af-dev-gateway-secret}
   QG_CH_HTTP: http://clickhouse:8123/
   QG_CH_DATABASE: allfusion_trace
+  QG_ALLOWED_DATABASES: sales_dw,allfusion_trace
   QG_HOST: 0.0.0.0
   QG_PORT: "8130"
+  QUERY_GATEWAY_URL: http://gateway:8130
+  GATEWAY_DATABASE: sales_dw
   AF_KAFKA_CONNECT: http://kafka-connect:8083
   AF_KAFKA_BROKERS: kafka:9092
   AF_CH_USER: default
