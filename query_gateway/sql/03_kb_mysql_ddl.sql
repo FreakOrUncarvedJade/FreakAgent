@@ -33,6 +33,7 @@ CREATE TABLE IF NOT EXISTS kb_glossary (
     related_tables TEXT         NULL COMMENT '相关表，JSON 数组字符串',
     unit           VARCHAR(32)  NULL DEFAULT '' COMMENT '单位',
     note           TEXT         NULL COMMENT '口径备注/消歧说明',
+    formula_desc   TEXT         NULL COMMENT 'LLM生成的自然语言口径描述，用于向量嵌入',
     enabled        TINYINT      NOT NULL DEFAULT 1 COMMENT '1=启用 0=停用',
     updated_at     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP
                    ON UPDATE CURRENT_TIMESTAMP COMMENT '最后修改时间',

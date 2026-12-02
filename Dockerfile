@@ -25,9 +25,9 @@ RUN pip install --no-cache-dir --extra-index-url ${TORCH_INDEX_URL} -r requireme
 COPY . .
 
 RUN useradd --create-home --uid 10001 af \
-    && mkdir -p /app/logs /app/outputs /app/data /app/query_gateway/logs /app/query_gateway/data \
+    && mkdir -p /app/logs /app/outputs /app/data /app/unified_agent/data /app/query_gateway/logs /app/query_gateway/data \
        /app/kb_service/data /app/qa_harness/data /app/doc_parser/data \
-    && chown -R af:af /app/logs /app/outputs /app/data /app/query_gateway/logs /app/query_gateway/data \
+    && chown -R af:af /app/logs /app/outputs /app/data /app/unified_agent/data /app/query_gateway/logs /app/query_gateway/data \
        /app/kb_service/data /app/qa_harness/data /app/doc_parser/data
 
 USER af
