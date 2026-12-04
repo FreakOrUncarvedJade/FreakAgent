@@ -35,18 +35,14 @@ function isSelected(modelId) {
 
 
 
-const MAX_LISTED_MODELS = 5
-
 const visibleModels = computed(() => {
   if (auth.isDbAdmin) {
-    if (props.provider.providerType === 'custom') {
-      const picked = props.provider.models.filter((m) =>
-        props.provider.selectedModels.includes(m.id))
-      const temp = candidates.value.filter((m) =>
-        !props.provider.selectedModels.includes(m.id))
-      return [...picked, ...temp]
-    }
-    return props.provider.models.slice(0, MAX_LISTED_MODELS)
+    const models = props.provider.models
+    const selected = props.provider.selectedModels
+    return [
+      ...models.filter((m) => selected.includes(m.id)),
+      ...models.filter((m) => !selected.includes(m.id))
+    ]
   }
   const names = new Map(props.provider.models.map((m) => [m.id, m.name || m.id]))
   return settings.modelPrefOptions
@@ -60,12 +56,6 @@ function isCandidate(modelId) {
     && props.provider.providerType === 'custom'
     && candidates.value.some((m) => m.id === modelId)
 }
-
-
-const foldedCount = computed(() => {
-  if (!auth.isDbAdmin || props.provider.providerType === 'custom') return 0
-  return Math.max(0, props.provider.models.length - MAX_LISTED_MODELS)
-})
 
 const selectedCount = computed(() => (
   auth.isDbAdmin
@@ -231,9 +221,6 @@ function toggleModel(modelId) {
         <span v-if="isCandidate(m.id)" class="candidate-tag">候选</span>
         <span class="text-muted model-id">{{ m.id }}</span>
       </label>
-      <div v-if="foldedCount" class="text-muted empty-models">
-        仅显示最新 {{ MAX_LISTED_MODELS }} 个，另有 {{ foldedCount }} 个较早模型未列出
-      </div>
       <div v-if="!visibleModels.length" class="text-muted empty-models">
         {{ readonly
           ? '管理员尚未为这家服务商勾选可用模型'
@@ -449,6 +436,24 @@ function toggleModel(modelId) {
   display: flex;
   flex-direction: column;
   gap: 2px;
+  max-height: 320px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+.model-list::-webkit-scrollbar {
+  width: 8px;
+}
+.model-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+.model-list::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
+.model-list::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
 }
 .model-item {
   display: flex;
